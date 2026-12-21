@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Voice Commands input",
+  "description": "One short utterance, already transcribed (by cog-voice-transcriber), and the listener's current state. Declared from the manifest as context.input_schema.",
+  "type": "object",
+  "required": ["text", "state"],
+  "properties": {
+    "text": {
+      "type": "string",
+      "maxLength": 2000,
+      "description": "What was heard, as the transcriber's raw transcript (dictation commands not applied). [unclear …] markers are kept."
+    },
+    "formatted_text": {
+      "type": "string",
+      "maxLength": 20000,
+      "description": "Optional: the transcriber's formatted transcript, used as the dictated text while dictating."
+    },
+    "state": {
+      "enum": ["awake", "asleep", "dictating"],
+      "description": "awake: commands are acted on; asleep: only \u201cwake up\u201d is; dictating: speech is text, except stop dictation / go to sleep / microphone off."
+    }
+  },
+  "additionalProperties": false
+}

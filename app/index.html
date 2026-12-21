@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voice Control</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #F3F5F4; --card: #FFFFFF; --ink: #17242A; --soft: #5A6970; --line: #D4DCDA;
+  --field: #F8FAF9; --accent: #1D5C63;
+  --awake: #1E6B47; --awake-bg: #E3F4EA; --asleep: #4A5568; --asleep-bg: #ECEFF3;
+  --dict: #8A5A00; --dict-bg: #FFF3D6; --off: #B3261E; --off-bg: #FCE8E6;
+  --mark: #FFE08A; color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #11181B; --card: #182226; --ink: #E3EBEA; --soft: #9AABAD; --line: #2C3A3F;
+    --field: #1F2B30; --accent: #6FC3C9;
+    --awake: #7BD3A2; --awake-bg: #16301F; --asleep: #B7C1CF; --asleep-bg: #263038;
+    --dict: #F5C35B; --dict-bg: #3A2F14; --off: #FF8A80; --off-bg: #3B1E1C;
+    --mark: #6B5A1E; color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 400 1rem/1.55 "Source Sans 3", system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 64rem; margin: 0 auto; padding: 2.5rem 1rem 4rem; }
+h1, h2, h3 { font-family: "Archivo", system-ui, sans-serif; }
+h1 { font-weight: 800; font-size: clamp(2rem, 6vw, 3rem); line-height: 1; margin: 0 0 .5rem; letter-spacing: -0.02em; }
+h2 { font-size: 1.1rem; margin: 0 0 .7rem; }
+.lede { color: var(--soft); margin: 0 0 1rem; max-width: 44rem; }
+.status { display: inline-flex; align-items: center; gap: .45rem; font-size: .9rem; color: var(--soft); margin-bottom: 1.5rem; }
+.dot { width: .6rem; height: .6rem; border-radius: 50%; background: var(--asleep); flex: none; }
+.dot.ok { background: var(--awake); } .dot.bad { background: var(--off); }
+.dry { background: var(--dict-bg); color: var(--dict); border-radius: 999px; padding: .1rem .6rem; font-weight: 600; font-size: .8rem; }
+.grid { display: grid; gap: 1.25rem; grid-template-columns: 1fr; }
+@media (min-width: 880px) { .grid { grid-template-columns: 3fr 2fr; align-items: start; } }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 1.25rem; }
+.state { border-radius: 14px; padding: 1.4rem 1.25rem; display: flex; gap: 1.1rem; align-items: center; margin-bottom: 1rem; }
+.state .orb { width: 3.2rem; height: 3.2rem; border-radius: 50%; flex: none; background: currentColor; opacity: .9; }
+.state h2 { font-size: 1.8rem; margin: 0; line-height: 1.1; }
+.state p { margin: .2rem 0 0; }
+.s-awake { background: var(--awake-bg); color: var(--awake); }
+.s-asleep { background: var(--asleep-bg); color: var(--asleep); }
+.s-dictating { background: var(--dict-bg); color: var(--dict); }
+.s-off { background: var(--off-bg); color: var(--off); }
+@media (prefers-reduced-motion: no-preference) {
+  .hearing .orb { animation: pulse .9s ease-in-out infinite; }
+  @keyframes pulse { 50% { transform: scale(.82); opacity: .55; } }
+}
+.level { height: .35rem; background: var(--line); border-radius: 999px; overflow: hidden; margin: .2rem 0 1rem; }
+.level span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .08s linear; }
+.actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+button.primary, button.secondary { font: inherit; font-weight: 600; border-radius: 999px; padding: .55rem 1.2rem; cursor: pointer; border: 2px solid var(--accent); }
+button.primary { background: var(--accent); color: var(--card); }
+button.secondary { background: transparent; color: var(--accent); }
+button:disabled { opacity: .5; cursor: not-allowed; }
+button:focus-visible, textarea:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.last { margin-top: 1.1rem; padding: .8rem 1rem; background: var(--field); border-radius: 10px; min-height: 3.2rem; overflow-wrap: anywhere; }
+.last .heard { font-size: 1.1rem; }
+.last .result { color: var(--soft); font-size: .95rem; }
+.log { list-style: none; margin: 0; padding: 0; font-size: .92rem; }
+.log li { border-top: 1px solid var(--line); padding: .45rem 0; overflow-wrap: anywhere; }
+.log li:first-child { border-top: 0; }
+.log time { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: .8rem; color: var(--soft); margin-right: .4rem; }
+.log .r { color: var(--soft); }
+.ok-r { color: var(--awake) !important; }
+textarea { width: 100%; min-height: 9rem; font: inherit; color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 10px; padding: .7rem .8rem; resize: vertical; }
+.help h3 { font-size: .95rem; margin: .9rem 0 .3rem; }
+.help h3:first-child { margin-top: 0; }
+.help ul { margin: 0; padding-left: 1.1rem; }
+.help li { font-size: .95rem; }
+.help.flash { outline: 3px solid var(--accent); outline-offset: 3px; }
+.hint { color: var(--soft); font-size: .88rem; }
+mark.unclear { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 .15em; font-style: italic; }
+section + section { margin-top: 1.25rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Voice Control</h1>
+  <p class="lede">Say <b>“wake up”</b>, then a command such as <b>“open WhatsApp”</b>, <b>“open a new tab”</b> or <b>“search for …”</b>. Say <b>“go to sleep”</b> to make it ignore you, or <b>“microphone off”</b> to switch the microphone off. Only commands on the list are ever acted on.</p>
+  <div class="status"><span class="dot" id="dot"></span><span id="statusText">Checking…</span> <span class="dry" id="dry" hidden>dry run: nothing is opened</span></div>
+
+  <div class="grid">
+    <div>
+      <section class="card">
+        <div class="state s-off" id="stateBox" aria-live="polite">
+          <span class="orb" aria-hidden="true"></span>
+          <div><h2 id="stateName">Microphone off</h2><p id="stateHint">Press “Turn microphone on” to start.</p></div>
+        </div>
+        <div class="level" aria-hidden="true"><span id="level"></span></div>
+        <div class="actions">
+          <button type="button" class="primary" id="micBtn">Turn microphone on</button>
+          <button type="button" class="secondary" id="sleepBtn" disabled>Go to sleep</button>
+        </div>
+        <div class="last" aria-live="polite" id="last"><span class="hint">What you say will show here.</span></div>
+      </section>
+
+      <section class="card" id="dictCard" hidden>
+        <h2>Dictation</h2>
+        <p class="hint">Say “comma”, “full stop”, “new paragraph”… Say “stop dictation” to go back to commands.</p>
+        <textarea id="dictText" aria-label="Dictated text"></textarea>
+        <div class="actions" style="margin-top:.7rem">
+          <button type="button" class="secondary" id="copyBtn">Copy</button>
+          <button type="button" class="secondary" id="clearBtn">Clear</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Recent</h2>
+        <ul class="log" id="log"><li class="hint">Nothing yet.</li></ul>
+      </section>
+    </div>
+
+    <section class="card help" id="help" aria-label="What you can say">
+      <h2>What you can say</h2>
+      <div id="helpBody" class="hint">Loading…</div>
+      <p class="hint" style="margin-top:1rem">Goes to sleep by itself after 2 minutes without a command. Audio is handled on this computer only and is not saved.</p>
+    </section>
+  </div>
+</main>
+
+<script>
+const API = (() => { const p = location.pathname; return p.endsWith("/") ? p : p.slice(0, p.lastIndexOf("/") + 1); })();
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const markUnclear = s => esc(s).replace(/\[unclear [^\]]*\]/g, m => `<mark class="unclear">${m}</mark>`);
+
+const AUTO_SLEEP_MS = 2 * 60 * 1000;
+const STATES = {
+  awake:     { name: "Awake",        hint: "Listening for commands.",                cls: "s-awake" },
+  asleep:    { name: "Asleep",       hint: "Say “wake up”. Everything else is ignored.", cls: "s-asleep" },
+  dictating: { name: "Dictating",    hint: "What you say becomes text below.",       cls: "s-dictating" },
+  off:       { name: "Microphone off", hint: "Press “Turn microphone on” to start.",  cls: "s-off" },
+};
+let state = "off", lastActivity = Date.now();
+let stream = null, ctx = null, proc = null, src = null;
+const queue = []; let busy = false;
+
+// ------------------------------------------------------------------ state --
+function setState(next, why) {
+  const prev = state;
+  state = next;
+  lastActivity = Date.now();
+  const s = STATES[next];
+  $("stateBox").className = "state " + s.cls;
+  $("stateName").textContent = s.name;
+  $("stateHint").textContent = s.hint;
+  $("micBtn").textContent = next === "off" ? "Turn microphone on" : "Turn microphone off";
+  $("sleepBtn").disabled = next === "off";
+  $("sleepBtn").textContent = next === "asleep" ? "Wake up" : "Go to sleep";
+  $("dictCard").hidden = next !== "dictating" && !$("dictText").value;
+  if (next === "off" && prev !== "off") stopMic();
+  if (prev !== next) {
+    if (next === "awake" && prev !== "dictating") beep([520, 780]);
+    if (next === "asleep") beep([700, 420]);
+    if (next === "dictating") beep([600, 600]);
+    if (next === "off") beep([440, 260]);
+  }
+}
+setInterval(() => {
+  if (state === "awake" && Date.now() - lastActivity > AUTO_SLEEP_MS) {
+    setState("asleep");
+    addLog("", "went to sleep after 2 minutes without a command", false);
+  }
+}, 1000);
+
+function beep(freqs) {
+  try {
+    const a = ctx || new AudioContext();
+    let t = a.currentTime;
+    for (const f of freqs) {
+      const o = a.createOscillator(), g = a.createGain();
+      o.frequency.value = f; g.gain.setValueAtTime(0.08, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+      o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + 0.13); t += 0.13;
+    }
+  } catch (e) {}
+}
+
+// -------------------------------------------------------------------- mic --
+$("micBtn").addEventListener("click", async () => {
+  if (state !== "off") { setState("off"); addLog("", "microphone turned off", false); return; }
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  } catch (e) {
+    $("last").innerHTML = '<span class="result">Microphone access was not allowed. Allow it in the browser’s address bar and try again.</span>';
+    return;
+  }
+  startListening();
+  setState("awake");
+});
+$("sleepBtn").addEventListener("click", () => setState(state === "asleep" ? "awake" : "asleep"));
+
+function stopMic() {
+  try { proc && proc.disconnect(); src && src.disconnect(); } catch (e) {}
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null; proc = null; src = null;
+  $("level").style.width = "0";
+  $("stateBox").classList.remove("hearing");
+}
+
+// Simple voice-activity detection: an adaptive noise floor, a start
+// threshold above it, and an end after a short silence.
+function startListening() {
+  ctx = ctx || new AudioContext();
+  if (ctx.state === "suspended") ctx.resume();
+  src = ctx.createMediaStreamSource(stream);
+  proc = ctx.createScriptProcessor(2048, 1, 1);
+  const rate = ctx.sampleRate, bufMs = 2048 / rate * 1000;
+  let floor = 0.004, speaking = false, chunks = [], pre = [], silentMs = 0, speechMs = 0;
+  proc.onaudioprocess = e => {
+    if (state === "off") return;
+    const x = new Float32Array(e.inputBuffer.getChannelData(0));
+    let sum = 0; for (let i = 0; i < x.length; i++) sum += x[i] * x[i];
+    const rms = Math.sqrt(sum / x.length);
+    $("level").style.width = Math.min(100, rms * 900) + "%";
+    const startAt = Math.max(floor * 3, 0.012), keepAt = Math.max(floor * 2, 0.008);
+    const maxMs = state === "dictating" ? 30000 : 8000, endSilence = state === "dictating" ? 1000 : 700;
+    if (!speaking) {
+      floor = Math.max(0.002, floor * 0.97 + rms * 0.03);
+      pre.push(x); if (pre.length > 8) pre.shift();
+      if (rms > startAt) { speaking = true; chunks = pre.slice(); pre = []; silentMs = 0; speechMs = 0; $("stateBox").classList.add("hearing"); }
+      return;
+    }
+    chunks.push(x); speechMs += bufMs;
+    silentMs = rms < keepAt ? silentMs + bufMs : 0;
+    if (silentMs >= endSilence || speechMs >= maxMs) {
+      speaking = false; $("stateBox").classList.remove("hearing");
+      if (speechMs - silentMs >= 250) enqueue(toWav16k(chunks, rate), state);
+      chunks = [];
+    }
+  };
+  src.connect(proc); proc.connect(ctx.destination);   // output is silence
+}
+
+function toWav16k(chunks, rate) {
+  const n = chunks.reduce((a, c) => a + c.length, 0), all = new Float32Array(n);
+  let o = 0; for (const c of chunks) { all.set(c, o); o += c.length; }
+  const out = Math.floor(n * 16000 / rate), pcm = new Float32Array(out), step = rate / 16000;
+  for (let i = 0; i < out; i++) {
+    const a = Math.floor(i * step), b = Math.min(n, Math.floor((i + 1) * step));
+    let s = 0; for (let j = a; j < b; j++) s += all[j]; pcm[i] = b > a ? s / (b - a) : all[a] || 0;
+  }
+  const buf = new ArrayBuffer(44 + out * 2), v = new DataView(buf);
+  const str = (p, s) => { for (let i = 0; i < s.length; i++) v.setUint8(p + i, s.charCodeAt(i)); };
+  str(0, "RIFF"); v.setUint32(4, 36 + out * 2, true); str(8, "WAVE"); str(12, "fmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  str(36, "data"); v.setUint32(40, out * 2, true);
+  for (let i = 0; i < out; i++) { const s = Math.max(-1, Math.min(1, pcm[i])); v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7FFF, true); }
+  return new Blob([buf], { type: "audio/wav" });
+}
+
+// --------------------------------------------------------------- requests --
+function enqueue(blob, st) {
+  if (queue.length >= 3) queue.shift();
+  queue.push({ blob, st });
+  if (!busy) next();
+}
+async function next() {
+  const item = queue.shift();
+  if (!item) { busy = false; return; }
+  busy = true;
+  if (state === "off") { queue.length = 0; busy = false; return; }
+  const st = state === "dictating" ? "dictating" : state;   // the state NOW
+  if (st !== "asleep") $("last").innerHTML = '<span class="result">Working…</span>';
+  try {
+    const r = await fetch(API + "api/utterance?state=" + st, { method: "POST", headers: { "Content-Type": "audio/wav" }, body: item.blob });
+    handle(await r.json(), st);
+  } catch (e) {
+    $("last").innerHTML = '<span class="result">Could not reach Voice Control. Is it running?</span>';
+  }
+  next();
+}
+
+function handle(rep, st) {
+  if (!rep.ok) {
+    if (st !== "asleep") $("last").innerHTML = `<span class="result">${esc(rep.detail || "Something went wrong")}</span>`;
+    return;
+  }
+  const d = rep.decision, heard = rep.heard || "";
+  if (st === "asleep" && !d.matched) return;          // asleep: stay quiet
+  let result = d.reason, good = false;
+  if (d.action) {
+    const k = d.action.kind;
+    if (k === "set_state") {
+      setState(d.next_state);
+      result = { awake: d.command === "stop_dictation" ? "back to commands" : "awake", asleep: "going to sleep",
+                 dictating: "dictation on", off: "microphone off" }[d.next_state];
+      good = true;
+    } else if (k === "help") {
+      $("help").classList.add("flash"); setTimeout(() => $("help").classList.remove("flash"), 2500);
+      result = "here’s what you can say →"; good = true; lastActivity = Date.now();
+    } else if (k === "dictation_text") {
+      appendDictation(d.action.label); result = "added to dictation"; good = true;
+    } else if (rep.performed) {
+      result = rep.performed.detail; good = rep.performed.done; lastActivity = Date.now();
+      beep(good ? [880] : [300]);
+    }
+  } else if (st === "awake" && heard) {
+    beep([300]);
+  }
+  if (st !== "dictating" || !d.action || d.action.kind !== "dictation_text") {
+    $("last").innerHTML = `<div class="heard">“${markUnclear(heard || "…")}”</div><div class="result ${good ? "ok-r" : ""}">${esc(result)}</div>`;
+  }
+  addLog(heard, result, good, rep.timing);
+}
+
+function appendDictation(text) {
+  const ta = $("dictText");
+  let cur = ta.value;
+  if (cur && !/[\s]$/.test(cur) && !/^[\n,.?]/.test(text)) cur += " ";
+  ta.value = cur + text;
+  ta.scrollTop = ta.scrollHeight;
+  $("dictCard").hidden = false;
+}
+$("copyBtn").addEventListener("click", () => navigator.clipboard && navigator.clipboard.writeText($("dictText").value).then(() => { $("copyBtn").textContent = "Copied"; setTimeout(() => $("copyBtn").textContent = "Copy", 1500); }));
+$("clearBtn").addEventListener("click", () => { $("dictText").value = ""; if (state !== "dictating") $("dictCard").hidden = true; });
+
+function addLog(heard, result, good, timing) {
+  const log = $("log");
+  if (log.firstElementChild && log.firstElementChild.classList.contains("hint")) log.innerHTML = "";
+  const li = document.createElement("li");
+  const t = new Date().toTimeString().slice(0, 8);
+  const ms = timing ? ` · ${(timing.transcribe_s + timing.decide_and_act_s).toFixed(1)} s` : "";
+  li.innerHTML = `<time>${t}</time>${heard ? "“" + markUnclear(heard) + "” " : ""}<span class="r ${good ? "ok-r" : ""}">→ ${esc(result)}${ms}</span>`;
+  log.prepend(li);
+  while (log.children.length > 10) log.lastChild.remove();
+}
+
+// ----------------------------------------------------------------- health --
+async function health() {
+  try {
+    const h = await (await fetch(API + "api/health")).json();
+    $("dot").className = "dot " + (h.ok ? "ok" : "bad");
+    $("statusText").textContent = h.ok ? "Ready" : ((h.transcriber && h.transcriber.detail) || "Transcriber not ready");
+    $("dry").hidden = !h.dry_run;
+    const c = h.commands, li = a => a.map(x => `<li>${esc(x)}</li>`).join("");
+    $("helpBody").className = "";
+    $("helpBody").innerHTML = `<h3>Listening</h3><ul>${li(c.state)}</ul><h3>Apps</h3><ul>${li(c.apps)}</ul><h3>Chrome and the web</h3><ul>${li(c.chrome)}</ul>`;
+  } catch (e) {
+    $("dot").className = "dot bad";
+    $("statusText").textContent = "Voice Control server is not running (pixi run app)";
+  }
+}
+health(); setInterval(health, 30000);
+</script>
+</body>
+</html>

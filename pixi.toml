@@ -1,0 +1,108 @@
+[workspace]
+name = "cog-voice-commands"
+version = "0.1.0"
+description = "Matches a short spoken command against a fixed list and returns the one allowed desktop action, or none; it never runs anything itself."
+channels = ["conda-forge"]
+platforms = ["osx-arm64", "linux-64"]
+
+[dependencies]
+# 3.11+: the machinery reads this file's [tool.cog] manifest with tomllib
+python = ">=3.11"
+# reads cog.yaml-format manifests
+pyyaml = "*"
+# normative input/output schema validation
+jsonschema = "*"
+
+[tasks]
+# --- usage ops (face users and the Op layer) ---
+run = "python src/cog_cli.py"
+# --- lifecycle ops (face the hosting environment) ---
+# no `resolve`: a code Cog has no model dependency to bind.
+check = "python src/cog_cli.py --check"
+test = "python -m unittest discover -s tests -v"
+# the local listening page + runner; `app` also starts the transcriber's
+# API (../cog-voice-transcriber) if it is not already running
+app = "python app/start.py"
+serve-app = "python app/serve_app.py"
+# model-backed test set: invented command clips, espeak-ng, dry run
+make-testset = "python tools/make_testset.py"
+testset = "python tools/run_testset.py"
+
+# ---------------------------------------------------------------------------
+# Profile manifest: openteams/cog-manifest [0.1], hosted in pixi.toml under
+# [tool.cog] (cog-execution ADR D9). `version` and `summary` are stated once,
+# in [workspace] above (version / description); readers fall back to them.
+# ---------------------------------------------------------------------------
+[tool.cog]
+schema = "openteams/cog-manifest [0.1]"
+id = "openteams/cog-voice-commands"
+# A code Cog: the Cog shape with no model in the loop. The kind is DECLARED,
+# never inferred, and a code Cog never declares a model requirement.
+kind = "code"
+owner = "bankoleebenezer111@gmail.com"
+license = "Apache-2.0"
+frames = []
+memory = "none"
+requires = []
+# What this Cog touches OUTSIDE the run — declared, never inferred, and the
+# thing a grant is checked against. Empty means it reaches nothing, and the
+# Op runner issues it no grant. A resource is any name the admission uses: a
+# code host, a site, a store. A reaching entry looks like:
+#   [[tool.cog.reaches]]
+#   resource = "docs-site"
+#   actions = ["read"]
+reaches = []
+# Evidence-tier boundary: prohibitions are structural today; they become
+# Guard-enforced when a hosting environment supplies verifiers.
+prohibits = ["run_unlisted_actions", "run_spoken_text_as_command", "send_messages", "store_audio"]
+
+# A code Cog's "context" is its declared SHAPES: no instructions, no worked
+# example — there is no model to instruct.
+[tool.cog.context]
+input_schema = "context/input-schema.json"
+output_schema = "context/output-schema.json"
+
+# Entry points. `default = true` = the programmatic binding target. Tasks are
+# labeled by audience: usage ops face users and the Op layer; lifecycle ops
+# face the hosting environment.
+[[tool.cog.interfaces]]
+name = "cli"
+kind = "command"
+task = "run"
+audience = "usage"
+default = true
+
+[[tool.cog.interfaces]]
+name = "check"
+kind = "command"
+task = "check"
+audience = "lifecycle"
+
+[[tool.cog.interfaces]]
+name = "app"
+kind = "command"
+task = "app"
+audience = "lifecycle"  # starts the local page (http://127.0.0.1:8098) and runner
+
+[[tool.cog.interfaces]]
+name = "serve-app"
+kind = "command"
+task = "serve-app"
+audience = "lifecycle"
+
+[[tool.cog.interfaces]]
+name = "make-testset"
+kind = "command"
+task = "make-testset"
+audience = "lifecycle"
+
+[[tool.cog.interfaces]]
+name = "testset"
+kind = "command"
+task = "testset"
+audience = "lifecycle"  # transcriber + this Cog over fixed synthetic command clips, dry run
+
+[tool.cog.io]
+accepts = ["task_request"]
+produces = ["voice_command_decision"]
+

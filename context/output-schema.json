@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Voice Commands output",
+  "description": "One decision: the command recognised (from a fixed list) and the action it stands for, or none with the reason. This Cog decides only; the local runner performs. Carried under envelope v1's `payload` key.",
+  "type": "object",
+  "required": ["state_before", "heard", "normalized", "matched", "command", "action",
+               "next_state", "reason", "authority_use"],
+  "properties": {
+    "state_before": { "enum": ["awake", "asleep", "dictating"] },
+    "heard": { "type": "string" },
+    "normalized": { "type": "string" },
+    "matched": { "type": "boolean" },
+    "command": {
+      "type": ["string", "null"],
+      "pattern": "^(wake_up|go_to_sleep|mic_off|start_dictation|stop_dictation|help|chrome_new_tab|chrome_new_window|chrome_incognito|search|open_domain|dictation_text|open_app:[a-z_]+|open_site:[a-z ]+)$"
+    },
+    "action": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["kind", "target", "url", "label"],
+          "properties": {
+            "kind": { "enum": ["set_state", "help", "launch_app", "chrome", "open_url", "dictation_text"] },
+            "target": { "type": ["string", "null"] },
+            "url": { "type": ["string", "null"], "pattern": "^https://" },
+            "label": { "type": "string" }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "next_state": { "enum": ["awake", "asleep", "dictating", "off"] },
+    "reason": { "type": "string" },
+    "authority_use": { "type": "array", "maxItems": 0 }
+  },
+  "additionalProperties": false
+}
