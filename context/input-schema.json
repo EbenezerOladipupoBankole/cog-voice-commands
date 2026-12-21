@@ -16,8 +16,8 @@
       "description": "Optional: the transcriber's formatted transcript, used as the dictated text while dictating."
     },
     "state": {
-      "enum": ["awake", "asleep", "dictating"],
-      "description": "awake: commands are acted on; asleep: only \u201cwake up\u201d is; dictating: speech is text, except stop dictation / go to sleep / microphone off."
+      "enum": ["awake", "asleep", "muted", "dictating"],
+      "description": "awake: commands are acted on; asleep / muted: only \u201cwake up\u201d, \u201cmicrophone on\u201d, \u201cunmute\u201d are; dictating: speech is text, except stop dictation / go to sleep / microphone off."
     }
   },
   "additionalProperties": false

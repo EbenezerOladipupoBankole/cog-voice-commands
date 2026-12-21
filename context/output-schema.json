@@ -6,13 +6,13 @@
   "required": ["state_before", "heard", "normalized", "matched", "command", "action",
                "next_state", "reason", "authority_use"],
   "properties": {
-    "state_before": { "enum": ["awake", "asleep", "dictating"] },
+    "state_before": { "enum": ["awake", "asleep", "muted", "dictating"] },
     "heard": { "type": "string" },
     "normalized": { "type": "string" },
     "matched": { "type": "boolean" },
     "command": {
       "type": ["string", "null"],
-      "pattern": "^(wake_up|go_to_sleep|mic_off|start_dictation|stop_dictation|help|chrome_new_tab|chrome_new_window|chrome_incognito|search|open_domain|dictation_text|open_app:[a-z_]+|open_site:[a-z ]+)$"
+      "pattern": "^(wake_up|go_to_sleep|mic_off|mic_on|start_dictation|stop_dictation|help|chrome_new_tab|chrome_new_window|chrome_incognito|search|open_domain|dictation_text|open_app:[a-z_]+|open_site:[a-z ]+)$"
     },
     "action": {
       "oneOf": [
@@ -30,7 +30,7 @@
         }
       ]
     },
-    "next_state": { "enum": ["awake", "asleep", "dictating", "off"] },
+    "next_state": { "enum": ["awake", "asleep", "muted", "dictating"] },
     "reason": { "type": "string" },
     "authority_use": { "type": "array", "maxItems": 0 }
   },

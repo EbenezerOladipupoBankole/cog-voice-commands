@@ -15,8 +15,8 @@ manifest_schema: openteams/cog-manifest [0.1]
 
 The decision step of **Voice Control**, a Dragon-style command mode: you
 say “wake up”, then “open WhatsApp”, “open a new tab”, “search for …”, and
-your computer does it; “go to sleep” makes it ignore you; “microphone off”
-switches the microphone off.
+your computer does it; “go to sleep” or “mute” makes it ignore you; “wake
+up”, “microphone on” or “unmute” brings it back.
 
 This Cog takes **one short utterance as text** (from
 [cog-voice-transcriber](../cog-voice-transcriber)) and the listener's
@@ -44,16 +44,25 @@ reaches nothing outside the run (`reaches = []`).
 | State | Microphone | Acted on |
 |---|---|---|
 | **awake** | on | every command on the list |
-| **asleep** (“go to sleep”) | on, ignoring you | only “wake up” |
+| **asleep** (“go to sleep”) | on, ignoring you | only “wake up”, “microphone on”, “unmute” |
+| **muted** (“microphone off” / “mute”) | on, ignoring you | only “microphone on”, “unmute”, “wake up” |
 | **dictating** (“start dictation”) | on | speech becomes text; only “stop dictation”, “go to sleep”, “microphone off” are commands |
-| **off** (“microphone off” or the button) | off | nothing; the page's button turns it back on |
+| **off** (the page's button only) | off | nothing; the button turns it back on |
+
+“Microphone off” by voice **mutes** rather than switching the microphone
+off: a microphone that is really off could never hear “microphone on”.
+Switching it off completely is the button's job, and browsers also need
+one click before a page may start the microphone at all.
 
 The page goes to sleep by itself after 2 minutes awake without a command.
 
 ## Commands
 
-- **Listening:** wake up · go to sleep / stop listening · microphone off ·
-  start dictation · stop dictation · what can I say
+- **Listening:** wake up · go to sleep / stop listening · microphone off /
+  mute · microphone on / unmute · start dictation · stop dictation · what
+  can I say
+
+The same phrase said twice (“Go to sleep. Go to sleep.”) counts once.
 - **Apps:** open WhatsApp · Chrome · Notepad · File Explorer · Calculator
 - **Chrome and the web:** open a new tab · open a new window · open an
   incognito window · open YouTube / Gmail / Google Drive / Google Docs /
@@ -73,10 +82,10 @@ ignored.
   a search query (URL-encoded into a fixed Google address) and a web
   address (must match a strict host-name pattern; https only).
 - **Talk is not a command.** Utterances over 12 words are never commands.
-- **Asleep means asleep.** Only “wake up” is acted on.
+- **Asleep or muted means resting.** Only a wake command is acted on.
 
 `check_output` (the Cog's own contract checks, reported in `problems`):
-nothing but “wake up” acted on while asleep; nothing acted on with an
+nothing but a wake command acted on while asleep or muted; nothing acted on with an
 unclear marker while awake; every web address https with a plain host and
 no credentials; every app on the list; the state changes only through a
 state command.

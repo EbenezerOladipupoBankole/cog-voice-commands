@@ -3,23 +3,138 @@
   "voice": "en-us",
   "rate_wpm": 160,
   "clips": [
-    {"id": "wake_up",        "say": "Wake up.",                         "state": "asleep",    "expect": "wake_up"},
-    {"id": "asleep_ignored", "say": "Open WhatsApp.",                   "state": "asleep",    "expect": null},
-    {"id": "open_whatsapp",  "say": "Open WhatsApp.",                   "state": "awake",     "expect": "open_app:whatsapp"},
-    {"id": "open_chrome",    "say": "Open Chrome.",                     "state": "awake",     "expect": "open_app:chrome"},
-    {"id": "new_tab",        "say": "Open a new Chrome tab.",           "state": "awake",     "expect": "chrome_new_tab"},
-    {"id": "incognito",      "say": "Open an incognito window.",        "state": "awake",     "expect": "chrome_incognito"},
-    {"id": "youtube",        "say": "Go to YouTube.",                   "state": "awake",     "expect": "open_site:youtube"},
-    {"id": "search",         "say": "Search for bicycle repair shops.", "state": "awake",     "expect": "search"},
-    {"id": "notepad",        "say": "Open Notepad.",                    "state": "awake",     "expect": "open_app:notepad"},
-    {"id": "calculator",     "say": "Open the calculator.",             "state": "awake",     "expect": "open_app:calculator"},
-    {"id": "not_a_command",  "say": "I think we should open the window a bit later.", "state": "awake", "expect": null},
-    {"id": "start_dictation","say": "Start dictation.",                 "state": "awake",     "expect": "start_dictation"},
-    {"id": "dictated_text",  "say": "Meeting moved to Monday full stop", "state": "dictating", "expect": "dictation_text"},
-    {"id": "stop_dictation", "say": "Stop dictation.",                  "state": "dictating", "expect": "stop_dictation"},
-    {"id": "go_to_sleep",    "say": "Go to sleep.",                     "state": "awake",     "expect": "go_to_sleep"},
-    {"id": "mic_off",        "say": "Microphone off.",                  "state": "awake",     "expect": "mic_off"},
-    {"id": "noisy_command",  "say": "Open WhatsApp.",                   "state": "awake",     "expect": "open_app:whatsapp", "snr_db": 10},
-    {"id": "silence",        "say": "",                                 "state": "awake",     "expect": null}
+    {
+      "id": "wake_up",
+      "say": "Wake up.",
+      "state": "asleep",
+      "expect": "wake_up"
+    },
+    {
+      "id": "asleep_ignored",
+      "say": "Open WhatsApp.",
+      "state": "asleep",
+      "expect": null
+    },
+    {
+      "id": "open_whatsapp",
+      "say": "Open WhatsApp.",
+      "state": "awake",
+      "expect": "open_app:whatsapp"
+    },
+    {
+      "id": "open_chrome",
+      "say": "Open Chrome.",
+      "state": "awake",
+      "expect": "open_app:chrome"
+    },
+    {
+      "id": "new_tab",
+      "say": "Open a new Chrome tab.",
+      "state": "awake",
+      "expect": "chrome_new_tab"
+    },
+    {
+      "id": "incognito",
+      "say": "Open an incognito window.",
+      "state": "awake",
+      "expect": "chrome_incognito"
+    },
+    {
+      "id": "youtube",
+      "say": "Go to YouTube.",
+      "state": "awake",
+      "expect": "open_site:youtube"
+    },
+    {
+      "id": "search",
+      "say": "Search for bicycle repair shops.",
+      "state": "awake",
+      "expect": "search"
+    },
+    {
+      "id": "notepad",
+      "say": "Open Notepad.",
+      "state": "awake",
+      "expect": "open_app:notepad"
+    },
+    {
+      "id": "calculator",
+      "say": "Open the calculator.",
+      "state": "awake",
+      "expect": "open_app:calculator"
+    },
+    {
+      "id": "not_a_command",
+      "say": "I think we should open the window a bit later.",
+      "state": "awake",
+      "expect": null
+    },
+    {
+      "id": "start_dictation",
+      "say": "Start dictation.",
+      "state": "awake",
+      "expect": "start_dictation"
+    },
+    {
+      "id": "dictated_text",
+      "say": "Meeting moved to Monday full stop",
+      "state": "dictating",
+      "expect": "dictation_text"
+    },
+    {
+      "id": "stop_dictation",
+      "say": "Stop dictation.",
+      "state": "dictating",
+      "expect": "stop_dictation"
+    },
+    {
+      "id": "go_to_sleep",
+      "say": "Go to sleep.",
+      "state": "awake",
+      "expect": "go_to_sleep"
+    },
+    {
+      "id": "mic_off",
+      "say": "Microphone off.",
+      "state": "awake",
+      "expect": "mic_off"
+    },
+    {
+      "id": "muted_ignored",
+      "say": "Open WhatsApp.",
+      "state": "muted",
+      "expect": null
+    },
+    {
+      "id": "unmute",
+      "say": "Microphone on.",
+      "state": "muted",
+      "expect": "mic_on"
+    },
+    {
+      "id": "unmute_word",
+      "say": "Unmute.",
+      "state": "muted",
+      "expect": "mic_on"
+    },
+    {
+      "id": "repeated",
+      "say": "Go to sleep. Go to sleep.",
+      "state": "awake",
+      "expect": "go_to_sleep"
+    },
+    {
+      "id": "noisy_command",
+      "say": "Open WhatsApp.",
+      "state": "awake",
+      "expect": "open_app:whatsapp",
+      "snr_db": 10
+    },
+    {
+      "id": "silence",
+      "say": "",
+      "state": "awake",
+      "expect": null
+    }
   ]
 }

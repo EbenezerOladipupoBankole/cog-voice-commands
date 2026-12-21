@@ -46,7 +46,7 @@ h2 { font-size: 1.1rem; margin: 0 0 .7rem; }
 .s-awake { background: var(--awake-bg); color: var(--awake); }
 .s-asleep { background: var(--asleep-bg); color: var(--asleep); }
 .s-dictating { background: var(--dict-bg); color: var(--dict); }
-.s-off { background: var(--off-bg); color: var(--off); }
+.s-off, .s-muted { background: var(--off-bg); color: var(--off); }
 @media (prefers-reduced-motion: no-preference) {
   .hearing .orb { animation: pulse .9s ease-in-out infinite; }
   @keyframes pulse { 50% { transform: scale(.82); opacity: .55; } }
@@ -82,7 +82,7 @@ section + section { margin-top: 1.25rem; }
 <body>
 <main>
   <h1>Voice Control</h1>
-  <p class="lede">Say <b>“wake up”</b>, then a command such as <b>“open WhatsApp”</b>, <b>“open a new tab”</b> or <b>“search for …”</b>. Say <b>“go to sleep”</b> to make it ignore you, or <b>“microphone off”</b> to switch the microphone off. Only commands on the list are ever acted on.</p>
+  <p class="lede">Say <b>“wake up”</b>, then a command such as <b>“open WhatsApp”</b>, <b>“open a new tab”</b> or <b>“search for …”</b>. Say <b>“go to sleep”</b> or <b>“mute”</b> to make it ignore you, and <b>“wake up”</b> or <b>“unmute”</b> to bring it back. Only commands on the list are ever acted on.</p>
   <div class="status"><span class="dot" id="dot"></span><span id="statusText">Checking…</span> <span class="dry" id="dry" hidden>dry run: nothing is opened</span></div>
 
   <div class="grid">
@@ -90,7 +90,7 @@ section + section { margin-top: 1.25rem; }
       <section class="card">
         <div class="state s-off" id="stateBox" aria-live="polite">
           <span class="orb" aria-hidden="true"></span>
-          <div><h2 id="stateName">Microphone off</h2><p id="stateHint">Press “Turn microphone on” to start.</p></div>
+          <div><h2 id="stateName">Microphone off</h2><p id="stateHint">Press “Turn microphone on” to start. Browsers need one click before a page may use the microphone; after that, your voice does the rest.</p></div>
         </div>
         <div class="level" aria-hidden="true"><span id="level"></span></div>
         <div class="actions">
@@ -134,8 +134,9 @@ const AUTO_SLEEP_MS = 2 * 60 * 1000;
 const STATES = {
   awake:     { name: "Awake",        hint: "Listening for commands.",                cls: "s-awake" },
   asleep:    { name: "Asleep",       hint: "Say “wake up”. Everything else is ignored.", cls: "s-asleep" },
+  muted:     { name: "Muted",        hint: "Say “microphone on” or “unmute”. Everything else is ignored.", cls: "s-muted" },
   dictating: { name: "Dictating",    hint: "What you say becomes text below.",       cls: "s-dictating" },
-  off:       { name: "Microphone off", hint: "Press “Turn microphone on” to start.",  cls: "s-off" },
+  off:       { name: "Microphone off", hint: "Switched off completely, so it can’t hear you. Press “Turn microphone on” (browsers need a click for this).",  cls: "s-off" },
 };
 let state = "off", lastActivity = Date.now();
 let stream = null, ctx = null, proc = null, src = null;
@@ -150,14 +151,14 @@ function setState(next, why) {
   $("stateBox").className = "state " + s.cls;
   $("stateName").textContent = s.name;
   $("stateHint").textContent = s.hint;
-  $("micBtn").textContent = next === "off" ? "Turn microphone on" : "Turn microphone off";
+  $("micBtn").textContent = next === "off" ? "Turn microphone on" : "Switch microphone off completely";
   $("sleepBtn").disabled = next === "off";
-  $("sleepBtn").textContent = next === "asleep" ? "Wake up" : "Go to sleep";
+  $("sleepBtn").textContent = next === "asleep" ? "Wake up" : next === "muted" ? "Unmute" : "Go to sleep";
   $("dictCard").hidden = next !== "dictating" && !$("dictText").value;
   if (next === "off" && prev !== "off") stopMic();
   if (prev !== next) {
     if (next === "awake" && prev !== "dictating") beep([520, 780]);
-    if (next === "asleep") beep([700, 420]);
+    if (next === "asleep" || next === "muted") beep([700, 420]);
     if (next === "dictating") beep([600, 600]);
     if (next === "off") beep([440, 260]);
   }
@@ -183,7 +184,7 @@ function beep(freqs) {
 
 // -------------------------------------------------------------------- mic --
 $("micBtn").addEventListener("click", async () => {
-  if (state !== "off") { setState("off"); addLog("", "microphone turned off", false); return; }
+  if (state !== "off") { setState("off"); addLog("", "microphone switched off completely (button)", false); return; }
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
   } catch (e) {
@@ -193,7 +194,7 @@ $("micBtn").addEventListener("click", async () => {
   startListening();
   setState("awake");
 });
-$("sleepBtn").addEventListener("click", () => setState(state === "asleep" ? "awake" : "asleep"));
+$("sleepBtn").addEventListener("click", () => setState(state === "asleep" || state === "muted" ? "awake" : "asleep"));
 
 function stopMic() {
   try { proc && proc.disconnect(); src && src.disconnect(); } catch (e) {}
@@ -267,7 +268,7 @@ async function next() {
   busy = true;
   if (state === "off") { queue.length = 0; busy = false; return; }
   const st = state === "dictating" ? "dictating" : state;   // the state NOW
-  if (st !== "asleep") $("last").innerHTML = '<span class="result">Working…</span>';
+  if (st !== "asleep" && st !== "muted") $("last").innerHTML = '<span class="result">Working…</span>';
   try {
     const r = await fetch(API + "api/utterance?state=" + st, { method: "POST", headers: { "Content-Type": "audio/wav" }, body: item.blob });
     handle(await r.json(), st);
@@ -279,18 +280,19 @@ async function next() {
 
 function handle(rep, st) {
   if (!rep.ok) {
-    if (st !== "asleep") $("last").innerHTML = `<span class="result">${esc(rep.detail || "Something went wrong")}</span>`;
+    if (st !== "asleep" && st !== "muted") $("last").innerHTML = `<span class="result">${esc(rep.detail || "Something went wrong")}</span>`;
     return;
   }
   const d = rep.decision, heard = rep.heard || "";
-  if (st === "asleep" && !d.matched) return;          // asleep: stay quiet
+  if ((st === "asleep" || st === "muted") && !d.matched) return;   // resting: stay quiet
   let result = d.reason, good = false;
   if (d.action) {
     const k = d.action.kind;
     if (k === "set_state") {
       setState(d.next_state);
-      result = { awake: d.command === "stop_dictation" ? "back to commands" : "awake", asleep: "going to sleep",
-                 dictating: "dictation on", off: "microphone off" }[d.next_state];
+      result = { awake: d.command === "stop_dictation" ? "back to commands" : d.command === "mic_on" ? "microphone on" : "awake",
+                 asleep: "going to sleep", muted: "muted (say “microphone on” to unmute)",
+                 dictating: "dictation on" }[d.next_state];
       good = true;
     } else if (k === "help") {
       $("help").classList.add("flash"); setTimeout(() => $("help").classList.remove("flash"), 2500);

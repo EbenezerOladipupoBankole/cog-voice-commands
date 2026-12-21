@@ -71,8 +71,38 @@ class TestStates(unittest.TestCase):
     def test_sleep_and_mic_off(self):
         self.assertEqual(decide("Go to sleep.", "awake")["next_state"], "asleep")
         self.assertEqual(decide("Stop listening", "awake")["next_state"], "asleep")
-        for t in ("Microphone off.", "mic off", "Turn off the microphone"):
-            self.assertEqual(decide(t, "awake")["next_state"], "off", t)
+        for t in ("Microphone off.", "mic off", "Turn off the microphone", "Mute."):
+            self.assertEqual(decide(t, "awake")["next_state"], "muted", t)
+
+    def test_voice_can_unmute(self):
+        for t in ("Microphone on.", "mic on", "Unmute.", "Turn on the microphone",
+                  "unmute the microphone", "Wake up."):
+            with self.subTest(text=t):
+                d = decide(t, "muted")
+                self.assertEqual(d["next_state"], "awake")
+                self.assertTrue(d["matched"])
+
+    def test_muted_ignores_everything_else(self):
+        for t in ("Open WhatsApp.", "search for cats", "go to sleep", "start dictation"):
+            with self.subTest(text=t):
+                d = decide(t, "muted")
+                self.assertIsNone(d["action"])
+                self.assertEqual(d["next_state"], "muted")
+
+    def test_microphone_on_also_wakes_from_sleep(self):
+        self.assertEqual(decide("Microphone on.", "asleep")["next_state"], "awake")
+
+    def test_microphone_on_while_awake_changes_nothing(self):
+        d = decide("Microphone on.", "awake")
+        self.assertIsNone(d["action"])
+        self.assertEqual(d["next_state"], "awake")
+
+    def test_a_repeated_phrase_counts_once(self):
+        # seen live: "Good sleep. Good sleep."
+        self.assertEqual(decide("Go to sleep. Go to sleep.", "awake")["next_state"], "asleep")
+        self.assertEqual(decide("Good sleep. Good sleep.", "awake")["next_state"], "asleep")
+        self.assertEqual(decide("Wake up! Wake up!", "asleep")["next_state"], "awake")
+        self.assertIsNone(decide("Open WhatsApp. Go to sleep.", "awake")["action"])
 
     def test_dictation_mode(self):
         self.assertEqual(decide("Start dictation.", "awake")["next_state"], "dictating")
@@ -85,6 +115,7 @@ class TestStates(unittest.TestCase):
         self.assertEqual(decide("open whatsapp", "dictating")["action"]["kind"], "dictation_text")
         self.assertEqual(decide("Stop dictation.", "dictating")["next_state"], "awake")
         self.assertEqual(decide("Go to sleep.", "dictating")["next_state"], "asleep")
+        self.assertEqual(decide("Mute.", "dictating")["next_state"], "muted")
 
     def test_already_awake(self):
         d = decide("wake up", "awake")

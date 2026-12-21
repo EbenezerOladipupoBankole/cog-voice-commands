@@ -30,7 +30,10 @@ MAX_COMMAND_WORDS = 12          # longer than this is talk, not a command
 MAX_QUERY_CHARS = 200
 FUZZY_CUTOFF = 0.8
 
-STATES = ("awake", "asleep", "dictating")
+STATES = ("awake", "asleep", "muted", "dictating")
+#: States in which only a wake command is acted on.
+RESTING = ("asleep", "muted")
+WAKE_COMMANDS = ("wake_up", "mic_on")
 
 # Desktop apps: spoken names -> app id (the runner maps ids to programs).
 APPS = {
@@ -69,11 +72,20 @@ STATE_PHRASES = {
     "microphone off": "mic_off", "mic off": "mic_off",
     "turn off the microphone": "mic_off", "turn off microphone": "mic_off",
     "turn the microphone off": "mic_off", "turn off the mic": "mic_off",
+    "mute": "mic_off", "mute the microphone": "mic_off", "mute microphone": "mic_off",
+    "microphone on": "mic_on", "mic on": "mic_on", "unmute": "mic_on",
+    "turn on the microphone": "mic_on", "turn on microphone": "mic_on",
+    "turn the microphone on": "mic_on", "turn on the mic": "mic_on",
+    "unmute the microphone": "mic_on", "unmute microphone": "mic_on",
     "start dictation": "start_dictation", "begin dictation": "start_dictation",
     "stop dictation": "stop_dictation", "end dictation": "stop_dictation",
     "what can i say": "help", "help": "help",
 }
-NEXT_STATE = {"wake_up": "awake", "go_to_sleep": "asleep", "mic_off": "off",
+# "microphone off" by voice MUTES (the microphone keeps listening for
+# "microphone on"): a microphone switched fully off could never hear the
+# command to switch it back on. Fully off is the page's button.
+NEXT_STATE = {"wake_up": "awake", "mic_on": "awake", "go_to_sleep": "asleep",
+              "mic_off": "muted",
               "start_dictation": "dictating", "stop_dictation": "awake"}
 
 _LEAD = re.compile(r"^(?:(?:hey|ok|okay|please|computer|now|so|and|um|uh|"
@@ -165,6 +177,12 @@ def decide(text, state, formatted_text=None):
     norm = normalize(heard)
     unclear = bool(MARKER_RE.search(heard))
     command, action = match(norm)
+    if command is None and not unclear:
+        # The same short phrase said twice ("Go to sleep. Go to sleep.")
+        parts = {normalize(x) for x in re.split(r"[.!?]+", heard) if normalize(x)}
+        if len(parts) == 1:
+            norm = parts.pop()
+            command, action = match(norm)
     out = {"state_before": state, "heard": heard, "normalized": norm,
            "matched": False, "command": None, "action": None,
            "next_state": state, "reason": ""}
@@ -174,10 +192,11 @@ def decide(text, state, formatted_text=None):
         out.update(matched=True, command=cmd, action=act, next_state=nxt, reason=reason)
         return out
 
-    if state == "asleep":
-        if command == "wake_up":
-            return take(command, action, "woke up")
-        out["reason"] = "asleep: only \u201cwake up\u201d is listened for"
+    if state in RESTING:
+        if command in WAKE_COMMANDS:
+            return take(command, action, "woke up" if state == "asleep" else "unmuted")
+        out["reason"] = (f"{state}: only \u201cwake up\u201d, \u201cmicrophone on\u201d "
+                         f"or \u201cunmute\u201d are listened for")
         return out
 
     if state == "dictating":
@@ -204,9 +223,9 @@ def decide(text, state, formatted_text=None):
     if command is None:
         out["reason"] = "not a command on the list"
         return out
-    if command == "wake_up":
+    if command in WAKE_COMMANDS:
         out.update(matched=True, command=command, action=None,
-                   reason="already awake")
+                   reason="already awake and listening")
         return out
     return take(command, action, "command recognised")
 
@@ -234,9 +253,9 @@ def check_output(payload, bundle):
     problems = []
     action = payload.get("action")
     state = payload["state_before"]
-    if state == "asleep" and payload["command"] not in (None, "wake_up"):
-        problems.append(cog_core.problem("asleep", "acted on something other "
-                                                   "than \u201cwake up\u201d while asleep"))
+    if state in RESTING and payload["command"] not in (None, *WAKE_COMMANDS):
+        problems.append(cog_core.problem("asleep", f"acted on something other "
+                                                   f"than a wake command while {state}"))
     if MARKER_RE.search(payload["heard"]) and state == "awake" and action:
         problems.append(cog_core.problem("unclear", "acted on an unclear utterance"))
     if action and action["kind"] == "open_url":
@@ -254,8 +273,9 @@ def check_output(payload, bundle):
 def command_list():
     """What can be said — for the page's help panel."""
     return {
-        "state": ["wake up", "go to sleep", "microphone off",
-                  "start dictation", "stop dictation", "what can I say"],
+        "state": ["wake up", "go to sleep", "microphone off / mute",
+                  "microphone on / unmute", "start dictation", "stop dictation",
+                  "what can I say"],
         "apps": [f"open {APP_LABELS[a]}" for a in APP_LABELS],
         "chrome": ["open a new tab", "open a new window", "open an incognito window",
                    *[f"open {s}" for s in ("YouTube", "Gmail", "Google Drive",

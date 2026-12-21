@@ -2,8 +2,9 @@
 
 Dragon-style voice control for your desktop. Say **“wake up”**, then
 **“open WhatsApp”**, **“open a new tab”** or **“search for …”**, and your
-computer does it. Say **“go to sleep”** to make it ignore you, or
-**“microphone off”** to switch the microphone off.
+computer does it. Say **“go to sleep”** or **“mute”** to make it ignore
+you, and **“wake up”**, **“microphone on”** or **“unmute”** to bring it
+back.
 
 Only commands on a fixed list are ever acted on. Anything unclear, or not
 on the list, does nothing.
@@ -30,11 +31,16 @@ microphone (browser page) → short clip
 
 | | |
 |---|---|
-| Listening | wake up · go to sleep · microphone off · start dictation · stop dictation · what can I say |
+| Listening | wake up · go to sleep · microphone off / mute · microphone on / unmute · start dictation · stop dictation · what can I say |
 | Apps | open WhatsApp · Chrome · Notepad · File Explorer · Calculator |
 | Chrome and the web | open a new tab · open a new window · open an incognito window · open YouTube / Gmail / GitHub / … · go to example.com · search for … |
 
 It goes back to sleep by itself after 2 minutes without a command.
+
+“Microphone off” by voice **mutes**: the microphone keeps listening, but
+only for “microphone on” / “unmute”. To switch it off completely, use the
+page's button. Browsers need one click before a page can start the
+microphone, so the first start is always the button.
 
 ## Requirements
 
@@ -83,7 +89,7 @@ page listens only on 127.0.0.1.
 ## Tests
 
 ```bash
-pixi run test                              # 42 unit tests, no model needed
+pixi run test                              # 47 unit tests, no model needed
 pixi run make-testset && pixi run testset  # spoken test clips, dry run
 ```
 
